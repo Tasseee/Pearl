@@ -14,5 +14,6 @@
   "screen.pearlpreview.arrival": "Arrival effect: %s",
   "screen.pearlpreview.done": "Done",
   "options.on": "ON",
-  "options.off": "OFF"
+  "options.off": "OFF",
+  "screen.pearlpreview.totem-refill": "Show totem refill timer: %s"
 }
