@@ -3,6 +3,9 @@ package dev.tasseee.pearlpreview.mixin;
 import dev.tasseee.pearlpreview.PearlPreviewClient;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,4 +22,23 @@ public abstract class AvatarRendererMixin {
             cir.setReturnValue(false);
         }
     }
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    private void pearlpreview$appendTotemRefillTimer(
+            Avatar entity,
+            AvatarRenderState state,
+            float tickProgress,
+            CallbackInfo ci
+    ) {
+        if (!(entity instanceof Player player) || state.nameTag == null) {
+            return;
+        }
+
+        String refillLabel = PearlPreviewClient.getTotemRefillLabel(player);
+        if (refillLabel != null) {
+            state.nameTag = Component.empty()
+                    .append(state.nameTag)
+                    .append(Component.literal("  " + refillLabel));
+        }
+    }
+
 }
