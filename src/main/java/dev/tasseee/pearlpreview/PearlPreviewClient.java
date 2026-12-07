@@ -40,7 +40,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
             }
 
             var nearby = client.level.getEntities(
-                    null,
+                    (Entity) null,
                     client.player.getBoundingBox().inflate(128.0),
                     entity -> entity.getType() == EntityType.ENDER_PEARL
             );
