@@ -2,6 +2,7 @@ package dev.tasseee.pearlpreview;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -21,7 +22,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 public final class PearlPreviewClient implements ClientModInitializer {
@@ -78,6 +82,50 @@ public final class PearlPreviewClient implements ClientModInitializer {
                         )
                 );
             }
+
+            // Add a local, non-spawned projectile estimate while the player
+            // holds an ender pearl in either hand. Divergence is zero here:
+            // the preview shows the intended center line, while the actual
+            // server throw has a tiny randomized spread.
+            ItemStack heldPearl = client.player.getMainHandItem().is(Items.ENDER_PEARL)
+                    ? client.player.getMainHandItem()
+                    : client.player.getOffhandItem().is(Items.ENDER_PEARL)
+                            ? client.player.getOffhandItem()
+                            : null;
+
+            if (PearlPreviewConfig.isHeldPreviewEnabled() && heldPearl != null) {
+                UUID heldPreviewId = UUID.nameUUIDFromBytes(
+                        ("pearlpreview:held:" + client.player.getUUID())
+                                .getBytes(StandardCharsets.UTF_8)
+                );
+
+                ThrownEnderpearl simulatedPearl =
+                        new ThrownEnderpearl(EntityType.ENDER_PEARL, client.level);
+                simulatedPearl.setOwner(client.player);
+                simulatedPearl.setPos(
+                        client.player.getX(),
+                        client.player.getEyeY() - 0.1,
+                        client.player.getZ()
+                );
+                simulatedPearl.shootFromRotation(
+                        client.player,
+                        client.player.getXRot(),
+                        client.player.getYRot(),
+                        0.0F,
+                        1.5F,
+                        0.0F
+                );
+
+                activePearls.add(heldPreviewId);
+                PREDICTIONS.put(
+                        heldPreviewId,
+                        new ActivePrediction(
+                                client.player,
+                                PearlTrajectoryPredictor.predict(client.level, simulatedPearl)
+                        )
+                );
+            }
+
             PREDICTIONS.keySet().removeIf(id -> !activePearls.contains(id));
             GHOST_RENDER_STATES.keySet().removeIf(id -> !activePearls.contains(id));
             SMOOTHED_GHOST_POSITIONS.keySet().removeIf(id -> !activePearls.contains(id));
