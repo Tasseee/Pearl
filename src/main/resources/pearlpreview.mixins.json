@@ -1,6 +1,5 @@
 {
   "required": true,
-  "refmap": "pearlpreview-refmap.json",
   "package": "dev.tasseee.pearlpreview.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
