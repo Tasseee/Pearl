@@ -23,7 +23,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
     private static final Set<EntityRenderState> SUBMITTING_GHOST_STATES =
             Collections.newSetFromMap(new IdentityHashMap<>());
 
-    static boolean isGhostState(LivingEntityRenderState state) {
+    public static boolean isGhostState(LivingEntityRenderState state) {
         return SUBMITTING_GHOST_STATES.contains(state);
     }
 
