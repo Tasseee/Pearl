@@ -87,7 +87,8 @@ public final class PearlPreviewClient implements ClientModInitializer {
         // thrower's skin and model, while its destination is gently interpolated.
         WorldRenderEvents.END_EXTRACTION.register(context -> {
             Minecraft client = Minecraft.getInstance();
-            if (client.level == null || client.player == null || PREDICTIONS.isEmpty()) {
+            if (client.level == null || client.player == null || PREDICTIONS.isEmpty()
+                    || !PearlPreviewConfig.isGhostEnabled()) {
                 GHOST_RENDER_STATES.clear();
                 SMOOTHED_GHOST_POSITIONS.clear();
                 return;
@@ -187,7 +188,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
 
                     if (prediction.hitBlock()
                             && !prediction.entityUncertain()
-                            && PearlPreviewConfig.isImpactMarkerEnabled()) {
+                            && PearlPreviewConfig.isMarkerEnabled()) {
                         drawImpactMarker(lines, pose, cameraPosition, prediction.position());
                     }
                 }
