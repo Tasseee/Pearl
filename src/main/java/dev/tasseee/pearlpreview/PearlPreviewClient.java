@@ -88,9 +88,14 @@ public final class PearlPreviewClient implements ClientModInitializer {
         long gameTime = client.level.getGameTime();
         Set<UUID> nearbyPlayers = ConcurrentHashMap.newKeySet();
 
-        for (Player other : client.level.players()) {
-            if (other == client.player
-                    || other.distanceToSqr(client.player) > TRACKING_RANGE * TRACKING_RANGE) {
+        var trackedPlayers = client.level.getEntities(
+                (Entity) null,
+                client.player.getBoundingBox().inflate(TRACKING_RANGE),
+                entity -> entity instanceof Player
+        );
+
+        for (Entity trackedEntity : trackedPlayers) {
+            if (!(trackedEntity instanceof Player other) || other == client.player) {
                 continue;
             }
 
