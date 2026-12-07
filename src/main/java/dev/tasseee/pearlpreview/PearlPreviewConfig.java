@@ -51,10 +51,18 @@ public final class PearlPreviewConfig {
                     properties.load(reader);
                 }
 
-                // Add the new selector to older config files without
+                // Add new settings to older config files without
                 // overwriting any of the user's existing preferences.
+                boolean needsSave = false;
                 if (!properties.containsKey("preview.mode")) {
                     properties.setProperty("preview.mode", "ghost");
+                    needsSave = true;
+                }
+                if (!properties.containsKey("held-preview.enabled")) {
+                    properties.setProperty("held-preview.enabled", "true");
+                    needsSave = true;
+                }
+                if (needsSave) {
                     try (Writer writer = Files.newBufferedWriter(
                             CONFIG_FILE,
                             StandardCharsets.UTF_8
