@@ -64,7 +64,7 @@ Older config files are upgraded automatically and keep their existing countdown 
 
 Run `gradle build` from the project root. The remapped mod JAR is expected in `build/libs/`.
 
-The GitHub Actions workflow builds the mod on pushes and pull requests, then uploads the JAR as an artifact when the build succeeds. An in-game test is still required to verify prediction and rendering behavior on a live server.
+The GitHub Actions workflow builds the mod on pushes and pull requests, then uploads the JAR as an artifact when the build succeeds. You can also start it manually from **Actions → Build → Run workflow** on this branch. An in-game test is still required to verify prediction and rendering behavior on a live server.
 
 
 When a pearl may be intercepted by an entity or passes through an environment with special behavior, the destination preview and countdown are marked as approximate (`~`) instead of silently hiding the countdown. A simulation timeout still does not produce a destination ghost.
