@@ -30,7 +30,7 @@ public abstract class LivingEntityRendererMixin {
         }
     }
 
-    @Inject(method = "getMixColor", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getModelTint", at = @At("HEAD"), cancellable = true)
     private void pearlpreview$applyGhostAlpha(
             LivingEntityRenderState state,
             CallbackInfoReturnable<Integer> cir
