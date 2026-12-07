@@ -427,7 +427,8 @@ public final class PearlPreviewClient implements ClientModInitializer {
                         (float) (start.z - cameraPosition.z)
                 )
                 .setColor(red, green, blue, alpha)
-                .setNormal(pose, normalX, normalY, normalZ);
+                .setNormal(pose, normalX, normalY, normalZ)
+                .setLineWidth(1.0F);
 
         lines.addVertex(
                         pose,
@@ -436,7 +437,8 @@ public final class PearlPreviewClient implements ClientModInitializer {
                         (float) (end.z - cameraPosition.z)
                 )
                 .setColor(red, green, blue, alpha)
-                .setNormal(pose, normalX, normalY, normalZ);
+                .setNormal(pose, normalX, normalY, normalZ)
+                .setLineWidth(1.0F);
     }
 
     private record ActivePrediction(
