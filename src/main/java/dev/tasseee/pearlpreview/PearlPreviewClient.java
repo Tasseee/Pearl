@@ -16,9 +16,10 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.player.Player;
 
 public final class PearlPreviewClient implements ClientModInitializer {
-    private static final Map<UUID, PearlTrajectoryPredictor.Prediction> PREDICTIONS =
+    private static final Map<UUID, ActivePrediction> PREDICTIONS =
             new ConcurrentHashMap<>();
     private static final Map<UUID, EntityRenderState> GHOST_RENDER_STATES =
             new ConcurrentHashMap<>();
@@ -46,11 +47,14 @@ public final class PearlPreviewClient implements ClientModInitializer {
 
             Set<UUID> activePearls = ConcurrentHashMap.newKeySet();
             for (Entity pearl : nearby) {
-                if (pearl instanceof Projectile projectile && projectile.getOwner() == client.player) {
+                if (pearl instanceof Projectile projectile && projectile.getOwner() instanceof Player owner) {
                     activePearls.add(pearl.getUUID());
                     PREDICTIONS.put(
                             pearl.getUUID(),
-                            PearlTrajectoryPredictor.predict(client.level, pearl)
+                            new ActivePrediction(
+                                    owner,
+                                    PearlTrajectoryPredictor.predict(client.level, pearl)
+                            )
                     );
                 }
             }
@@ -72,12 +76,13 @@ public final class PearlPreviewClient implements ClientModInitializer {
             Map<UUID, EntityRenderState> prepared = new ConcurrentHashMap<>();
 
             for (var entry : PREDICTIONS.entrySet()) {
-                PearlTrajectoryPredictor.Prediction prediction = entry.getValue();
+                ActivePrediction active = entry.getValue();
+                PearlTrajectoryPredictor.Prediction prediction = active.trajectory();
                 if (prediction.entityUncertain()) {
                     continue;
                 }
 
-                EntityRenderState state = dispatcher.extractEntity(client.player, 1.0F);
+                EntityRenderState state = dispatcher.extractEntity(active.owner(), 1.0F);
                 if (!(state instanceof LivingEntityRenderState)) {
                     continue;
                 }
@@ -131,5 +136,11 @@ public final class PearlPreviewClient implements ClientModInitializer {
         });
 
         PearlPreview.LOGGER.info("Pearl Preview client initialized.");
+    }
+
+    private record ActivePrediction(
+            Player owner,
+            PearlTrajectoryPredictor.Prediction trajectory
+    ) {
     }
 }
