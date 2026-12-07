@@ -56,6 +56,8 @@ public final class PearlTrajectoryPredictor {
                 return new Prediction(segmentEnd, tick, false, true);
             }
 
+            final Vec3 segmentStart = position;
+            final Vec3 pathEnd = segmentEnd;
             AABB sweptBounds = pearl.getBoundingBox()
                     .expandTowards(segmentEnd.subtract(position))
                     .inflate(ENTITY_QUERY_MARGIN);
@@ -67,7 +69,7 @@ public final class PearlTrajectoryPredictor {
                             && (candidate != owner || currentTick > 5)
                             && candidate.getBoundingBox()
                                     .inflate(ENTITY_HITBOX_INFLATION)
-                                    .clip(position, segmentEnd)
+                                    .clip(segmentStart, pathEnd)
                                     .isPresent()
             ).isEmpty();
 
