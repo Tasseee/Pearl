@@ -7,6 +7,7 @@ Pearl Preview displays a semi-transparent copy of the player who threw each near
 ## Current implementation
 
 - Tracks nearby ender pearls thrown by **you and other players** independently, as long as their player owner is available to the client.
+- While you hold an ender pearl in either hand, previews the predicted throw from your current look direction without spawning or throwing a projectile.
 - Searches within 128 blocks of the local player.
 - Simulates each pearl from its current synchronized position and velocity, advancing one tick at a time with the ender pearl's air-flight gravity and drag estimate.
 - Uses Minecraft's block-collider ray trace, so non-full-block collision shapes are considered.
@@ -16,7 +17,7 @@ Pearl Preview displays a semi-transparent copy of the player who threw each near
 - Offers three destination display modes: the thrower's ghost player, an impact marker, or both.
 - Displays an estimated countdown in seconds above each ghost, based on the simulated ticks remaining until the predicted impact.
 - Smoothly interpolates ghost positions when consecutive predictions shift, reducing visual jitter.
-- Lets the countdown, trajectory and destination display mode be configured in `config/pearlpreview.properties`.
+- Lets the countdown, trajectory, held-item preview and destination display mode be configured in `config/pearlpreview.properties`.
 - Removes previews when the pearl is no longer tracked as active.
 
 The path, countdown and destination are client-side estimates, not guarantees of the server's final teleport. Server corrections, moving entities, special blocks, fluids and environment changes can affect the result.
@@ -28,8 +29,11 @@ The file `config/pearlpreview.properties` is created automatically on first laun
 ```properties
 countdown.enabled=true
 trajectory.enabled=true
+held-preview.enabled=true
 preview.mode=ghost
 ```
+
+Set `held-preview.enabled` to `false` to disable the preview that appears while an ender pearl is in your hand.
 
 Set `preview.mode` to:
 - `ghost` — show the thrower's ghost at the predicted destination.
