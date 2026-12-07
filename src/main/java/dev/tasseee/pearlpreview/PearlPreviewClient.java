@@ -65,6 +65,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
             );
 
             Set<UUID> activePearls = ConcurrentHashMap.newKeySet();
+            boolean ownPearlInFlight = false;
             for (Entity pearl : nearby) {
                 if (!(pearl instanceof Projectile projectile)
                         || !(projectile.getOwner() instanceof Player owner)) {
@@ -73,6 +74,10 @@ public final class PearlPreviewClient implements ClientModInitializer {
 
                 // Deliberately do not filter out client.player here: own pearls
                 // and pearls thrown by every other tracked player are included.
+                if (owner == client.player) {
+                    ownPearlInFlight = true;
+                }
+
                 activePearls.add(pearl.getUUID());
                 PREDICTIONS.put(
                         pearl.getUUID(),
@@ -93,15 +98,12 @@ public final class PearlPreviewClient implements ClientModInitializer {
                             ? client.player.getOffhandItem()
                             : null;
 
-            // The real pearl item applies a short use cooldown. Respect it
-            // so the held preview does not immediately duplicate the pearl
-            // that was just thrown while the server cooldown is active.
-            boolean pearlOnCooldown = heldPearl != null
-                    && client.player.getCooldowns().isOnCooldown(heldPearl);
-
+            // After a real throw, keep showing that projectile's preview
+            // until it disappears on impact/teleport. Only then resume the
+            // held-item preview, so the two previews never compete.
             if (PearlPreviewConfig.isHeldPreviewEnabled()
                     && heldPearl != null
-                    && !pearlOnCooldown) {
+                    && !ownPearlInFlight) {
                 UUID heldPreviewId = UUID.nameUUIDFromBytes(
                         ("pearlpreview:held:" + client.player.getUUID())
                                 .getBytes(StandardCharsets.UTF_8)
