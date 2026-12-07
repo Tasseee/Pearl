@@ -18,6 +18,8 @@ public final class PearlPreviewConfig {
             FabricLoader.getInstance().getConfigDir().resolve("pearlpreview.properties");
 
     private static boolean countdownEnabled = true;
+    private static boolean trajectoryEnabled = true;
+    private static boolean impactMarkerEnabled = true;
 
     private PearlPreviewConfig() {
     }
@@ -30,6 +32,8 @@ public final class PearlPreviewConfig {
 
             if (Files.notExists(CONFIG_FILE)) {
                 properties.setProperty("countdown.enabled", "true");
+                properties.setProperty("trajectory.enabled", "true");
+                properties.setProperty("impact-marker.enabled", "true");
                 try (Writer writer = Files.newBufferedWriter(
                         CONFIG_FILE,
                         StandardCharsets.UTF_8
@@ -48,8 +52,16 @@ public final class PearlPreviewConfig {
             countdownEnabled = Boolean.parseBoolean(
                     properties.getProperty("countdown.enabled", "true")
             );
+            trajectoryEnabled = Boolean.parseBoolean(
+                    properties.getProperty("trajectory.enabled", "true")
+            );
+            impactMarkerEnabled = Boolean.parseBoolean(
+                    properties.getProperty("impact-marker.enabled", "true")
+            );
         } catch (IOException exception) {
             countdownEnabled = true;
+            trajectoryEnabled = true;
+            impactMarkerEnabled = true;
             PearlPreview.LOGGER.warn(
                     "Could not read Pearl Preview settings; using defaults.",
                     exception
@@ -59,5 +71,13 @@ public final class PearlPreviewConfig {
 
     public static boolean isCountdownEnabled() {
         return countdownEnabled;
+    }
+
+    public static boolean isTrajectoryEnabled() {
+        return trajectoryEnabled;
+    }
+
+    public static boolean isImpactMarkerEnabled() {
+        return impactMarkerEnabled;
     }
 }
