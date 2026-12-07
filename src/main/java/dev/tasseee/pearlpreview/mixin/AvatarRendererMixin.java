@@ -30,15 +30,19 @@ public abstract class AvatarRendererMixin {
             float tickProgress,
             CallbackInfo ci
     ) {
-        if (!(entity instanceof Player player) || state.nameTag == null) {
+        if (!(entity instanceof Player player)) {
             return;
         }
 
         String refillLabel = PearlPreviewClient.getTotemRefillLabel(player);
         if (refillLabel != null) {
-            state.nameTag = Component.empty()
-                    .append(state.nameTag)
-                    .append(Component.literal("  " + refillLabel));
+            Component label = Component.literal(refillLabel);
+            state.nameTag = state.nameTag == null
+                    ? label
+                    : Component.empty()
+                            .append(state.nameTag)
+                            .append(Component.literal("  "))
+                            .append(label);
         }
     }
 
