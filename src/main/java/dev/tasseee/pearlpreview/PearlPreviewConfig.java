@@ -24,6 +24,7 @@ public final class PearlPreviewConfig {
     private static boolean ownPearlsEnabled = true;
     private static boolean otherPearlsEnabled = true;
     private static boolean arrivalEffectEnabled = true;
+    private static boolean totemRefillEnabled = true;
     private static PreviewMode previewMode = PreviewMode.GHOST;
 
     private PearlPreviewConfig() {
@@ -47,6 +48,7 @@ public final class PearlPreviewConfig {
             changed |= putDefault(properties, "own-pearls.enabled", "true");
             changed |= putDefault(properties, "other-pearls.enabled", "true");
             changed |= putDefault(properties, "arrival-effect.enabled", "true");
+            changed |= putDefault(properties, "totem-refill.enabled", "true");
 
             countdownEnabled = Boolean.parseBoolean(properties.getProperty("countdown.enabled"));
             trajectoryEnabled = Boolean.parseBoolean(properties.getProperty("trajectory.enabled"));
@@ -54,6 +56,7 @@ public final class PearlPreviewConfig {
             ownPearlsEnabled = Boolean.parseBoolean(properties.getProperty("own-pearls.enabled"));
             otherPearlsEnabled = Boolean.parseBoolean(properties.getProperty("other-pearls.enabled"));
             arrivalEffectEnabled = Boolean.parseBoolean(properties.getProperty("arrival-effect.enabled"));
+            totemRefillEnabled = Boolean.parseBoolean(properties.getProperty("totem-refill.enabled"));
             previewMode = parseMode(properties.getProperty("preview.mode"));
 
             if (changed || !Files.exists(CONFIG_FILE)) {
@@ -96,6 +99,7 @@ public final class PearlPreviewConfig {
             properties.setProperty("own-pearls.enabled", Boolean.toString(ownPearlsEnabled));
             properties.setProperty("other-pearls.enabled", Boolean.toString(otherPearlsEnabled));
             properties.setProperty("arrival-effect.enabled", Boolean.toString(arrivalEffectEnabled));
+            properties.setProperty("totem-refill.enabled", Boolean.toString(totemRefillEnabled));
             write(properties);
         } catch (IOException exception) {
             PearlPreview.LOGGER.warn("Could not save Pearl Preview settings.", exception);
@@ -160,6 +164,15 @@ public final class PearlPreviewConfig {
 
     public static void setArrivalEffectEnabled(boolean enabled) {
         arrivalEffectEnabled = enabled;
+        save();
+    }
+
+    public static boolean isTotemRefillEnabled() {
+        return totemRefillEnabled;
+    }
+
+    public static void setTotemRefillEnabled(boolean enabled) {
+        totemRefillEnabled = enabled;
         save();
     }
 
