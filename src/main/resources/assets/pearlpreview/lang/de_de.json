@@ -15,5 +15,5 @@
   "screen.pearlpreview.done": "Fertig",
   "options.on": "AN",
   "options.off": "AUS",
-  "screen.pearlpreview.totem-refill": "Show totem refill timer: %s"
+  "screen.pearlpreview.totem-refill": "Totem-Refill-Timer anzeigen: %s"
 }
