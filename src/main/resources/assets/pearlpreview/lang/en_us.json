@@ -1,6 +1,6 @@
 {
   "key.pearlpreview.open_settings": "Open Pearl Preview settings",
-  "category.pearlpreview": "Pearl Preview",
+  "key.category.pearlpreview.main": "Pearl Preview",
   "screen.pearlpreview.title": "Pearl Preview Settings",
   "screen.pearlpreview.mode": "Preview mode: %s",
   "screen.pearlpreview.mode.ghost": "Ghost",
