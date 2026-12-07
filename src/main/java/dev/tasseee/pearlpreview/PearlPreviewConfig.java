@@ -20,6 +20,7 @@ public final class PearlPreviewConfig {
 
     private static boolean countdownEnabled = true;
     private static boolean trajectoryEnabled = true;
+    private static boolean heldPreviewEnabled = true;
     private static PreviewMode previewMode = PreviewMode.GHOST;
 
     private PearlPreviewConfig() {
@@ -34,6 +35,7 @@ public final class PearlPreviewConfig {
             if (Files.notExists(CONFIG_FILE)) {
                 properties.setProperty("countdown.enabled", "true");
                 properties.setProperty("trajectory.enabled", "true");
+                properties.setProperty("held-preview.enabled", "true");
                 properties.setProperty("preview.mode", "ghost");
                 try (Writer writer = Files.newBufferedWriter(
                         CONFIG_FILE,
@@ -68,6 +70,9 @@ public final class PearlPreviewConfig {
             trajectoryEnabled = Boolean.parseBoolean(
                     properties.getProperty("trajectory.enabled", "true")
             );
+            heldPreviewEnabled = Boolean.parseBoolean(
+                    properties.getProperty("held-preview.enabled", "true")
+            );
             previewMode = switch (properties.getProperty("preview.mode", "ghost")
                     .trim().toLowerCase(Locale.ROOT)) {
                 case "marker" -> PreviewMode.MARKER;
@@ -77,6 +82,7 @@ public final class PearlPreviewConfig {
         } catch (IOException exception) {
             countdownEnabled = true;
             trajectoryEnabled = true;
+            heldPreviewEnabled = true;
             previewMode = PreviewMode.GHOST;
             PearlPreview.LOGGER.warn(
                     "Could not read Pearl Preview settings; using defaults.",
@@ -91,6 +97,10 @@ public final class PearlPreviewConfig {
 
     public static boolean isTrajectoryEnabled() {
         return trajectoryEnabled;
+    }
+
+    public static boolean isHeldPreviewEnabled() {
+        return heldPreviewEnabled;
     }
 
     public static boolean isGhostEnabled() {
