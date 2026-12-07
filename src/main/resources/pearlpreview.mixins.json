@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.tasseee.pearlpreview.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "LivingEntityRendererMixin",
+    "AvatarRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
