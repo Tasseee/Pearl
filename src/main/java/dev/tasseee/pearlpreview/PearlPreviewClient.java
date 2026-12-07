@@ -93,7 +93,15 @@ public final class PearlPreviewClient implements ClientModInitializer {
                             ? client.player.getOffhandItem()
                             : null;
 
-            if (PearlPreviewConfig.isHeldPreviewEnabled() && heldPearl != null) {
+            // The real pearl item applies a short use cooldown. Respect it
+            // so the held preview does not immediately duplicate the pearl
+            // that was just thrown while the server cooldown is active.
+            boolean pearlOnCooldown = heldPearl != null
+                    && client.player.getCooldowns().isOnCooldown(heldPearl);
+
+            if (PearlPreviewConfig.isHeldPreviewEnabled()
+                    && heldPearl != null
+                    && !pearlOnCooldown) {
                 UUID heldPreviewId = UUID.nameUUIDFromBytes(
                         ("pearlpreview:held:" + client.player.getUUID())
                                 .getBytes(StandardCharsets.UTF_8)
