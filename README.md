@@ -20,7 +20,7 @@ Pearl Preview displays a semi-transparent copy of the player who threw each near
 - Includes an in-game settings screen, opened with `O` by default (the key can be changed under Controls).
 - Lets you independently enable or disable your own pearl previews and other players' pearl previews.
 - Plays a small portal-particle burst when a tracked pearl reaches a confirmed block impact.
-- Measures how long another tracked player's offhand stays without a totem, until a totem is seen in that slot again, then briefly displays the measured time beside their in-game name.
+- Measures how long your own or another tracked player's offhand stays without a totem, until a totem is seen in that slot again, then briefly displays the measured time beside their in-game name.
 - Lets the countdown, trajectory, held-item preview, own/other pearl previews, arrival effect, totem refill timer and destination display mode be configured in-game or in `config/pearlpreview.properties`.
 - Removes previews when the pearl is no longer tracked as active.
 
