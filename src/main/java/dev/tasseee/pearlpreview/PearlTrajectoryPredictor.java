@@ -61,11 +61,12 @@ public final class PearlTrajectoryPredictor {
             AABB sweptBounds = pearl.getBoundingBox()
                     .expandTowards(next.subtract(position))
                     .inflate(ENTITY_HITBOX_INFLATION);
+            final int currentTick = tick;
             boolean entityMayIntercept = !level.getEntities(
                     pearl,
                     sweptBounds,
                     candidate -> candidate.isPickable()
-                            && (candidate != owner || tick > 5)
+                            && (candidate != owner || currentTick > 5)
                             && candidate.getBoundingBox()
                                     .inflate(ENTITY_HITBOX_INFLATION)
                                     .clip(position, next)
