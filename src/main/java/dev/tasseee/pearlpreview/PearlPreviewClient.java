@@ -19,6 +19,8 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.player.Player;
 
 public final class PearlPreviewClient implements ClientModInitializer {
+    private static final double TRACKING_RANGE = 128.0;
+
     private static final Map<UUID, ActivePrediction> PREDICTIONS =
             new ConcurrentHashMap<>();
     private static final Map<UUID, EntityRenderState> GHOST_RENDER_STATES =
@@ -41,22 +43,27 @@ public final class PearlPreviewClient implements ClientModInitializer {
 
             var nearby = client.level.getEntities(
                     (Entity) null,
-                    client.player.getBoundingBox().inflate(128.0),
+                    client.player.getBoundingBox().inflate(TRACKING_RANGE),
                     entity -> entity.getType() == EntityType.ENDER_PEARL
             );
 
             Set<UUID> activePearls = ConcurrentHashMap.newKeySet();
             for (Entity pearl : nearby) {
-                if (pearl instanceof Projectile projectile && projectile.getOwner() instanceof Player owner) {
-                    activePearls.add(pearl.getUUID());
-                    PREDICTIONS.put(
-                            pearl.getUUID(),
-                            new ActivePrediction(
-                                    owner,
-                                    PearlTrajectoryPredictor.predict(client.level, pearl)
-                            )
-                    );
+                if (!(pearl instanceof Projectile projectile)
+                        || !(projectile.getOwner() instanceof Player owner)) {
+                    continue;
                 }
+
+                // Deliberately do not filter out client.player here: own pearls
+                // and pearls thrown by every other tracked player are included.
+                activePearls.add(pearl.getUUID());
+                PREDICTIONS.put(
+                        pearl.getUUID(),
+                        new ActivePrediction(
+                                owner,
+                                PearlTrajectoryPredictor.predict(client.level, pearl)
+                        )
+                );
             }
             PREDICTIONS.keySet().removeIf(id -> !activePearls.contains(id));
             GHOST_RENDER_STATES.keySet().removeIf(id -> !activePearls.contains(id));
@@ -78,7 +85,10 @@ public final class PearlPreviewClient implements ClientModInitializer {
             for (var entry : PREDICTIONS.entrySet()) {
                 ActivePrediction active = entry.getValue();
                 PearlTrajectoryPredictor.Prediction prediction = active.trajectory();
-                if (prediction.entityUncertain()) {
+
+                // Render only confirmed block impacts. Simulation timeouts and
+                // uncertain entity/environment collisions must not look exact.
+                if (!prediction.hitBlock() || prediction.entityUncertain()) {
                     continue;
                 }
 
