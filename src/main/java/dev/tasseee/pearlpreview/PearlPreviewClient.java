@@ -225,9 +225,11 @@ public final class PearlPreviewClient implements ClientModInitializer {
                 ActivePrediction active = entry.getValue();
                 PearlTrajectoryPredictor.Prediction prediction = active.trajectory();
 
-                // Do not turn timeouts or uncertain entity/environment hits
-                // into a seemingly exact player destination.
-                if (!prediction.hitBlock() || prediction.entityUncertain()) {
+                // A hard timeout is not a destination. Entity/environment
+                // interceptions can still provide a useful approximate point
+                // for the countdown, so keep a ghost label with an "~" prefix.
+                if (!prediction.hitBlock()
+                        && (!prediction.entityUncertain() || prediction.path().size() < 2)) {
                     SMOOTHED_GHOST_POSITIONS.remove(entry.getKey());
                     continue;
                 }
@@ -252,11 +254,12 @@ public final class PearlPreviewClient implements ClientModInitializer {
                 state.isInvisible = false;
                 state.displayFireAnimation = false;
                 state.nameTag = PearlPreviewConfig.isCountdownEnabled()
-                        ? Component.literal(String.format(
-                                Locale.ROOT,
-                                "%.1fs",
-                                Math.max(0.0, prediction.ticks() / 20.0)
-                        ))
+                        ? Component.literal((prediction.entityUncertain() ? "~" : "")
+                                + String.format(
+                                        Locale.ROOT,
+                                        "%.1fs",
+                                        Math.max(0.0, prediction.ticks() / 20.0)
+                                ))
                         : null;
                 state.shadowRadius = 0.0F;
                 state.shadowPieces.clear();
