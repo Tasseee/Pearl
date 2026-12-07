@@ -13,10 +13,10 @@ Pearl Preview displays a semi-transparent copy of the player who threw each near
 - Checks possible entity intersections along the swept pearl path and ignores the thrower only while the pearl's simulated bounding box still overlaps them.
 - Samples each path segment for fluids, portals and bubble columns. These cases are marked uncertain rather than shown as a guaranteed destination.
 - Draws the predicted flight path. Possible entity/environment interceptions use a warning colour.
-- Draws a small 3D impact marker and a player preview only when the simulation finds a confirmed block impact.
+- Offers three destination display modes: the thrower's ghost player, an impact marker, or both.
 - Displays an estimated countdown in seconds above each ghost, based on the simulated ticks remaining until the predicted impact.
 - Smoothly interpolates ghost positions when consecutive predictions shift, reducing visual jitter.
-- Lets the countdown, trajectory and impact marker be toggled in `config/pearlpreview.properties`.
+- Lets the countdown, trajectory and destination display mode be configured in `config/pearlpreview.properties`.
 - Removes previews when the pearl is no longer tracked as active.
 
 The path, countdown and destination are client-side estimates, not guarantees of the server's final teleport. Server corrections, moving entities, special blocks, fluids and environment changes can affect the result.
@@ -28,8 +28,15 @@ The file `config/pearlpreview.properties` is created automatically on first laun
 ```properties
 countdown.enabled=true
 trajectory.enabled=true
-impact-marker.enabled=true
+preview.mode=ghost
 ```
+
+Set `preview.mode` to:
+- `ghost` — show the thrower's ghost at the predicted destination.
+- `marker` — show the impact marker instead of the ghost.
+- `both` — show the ghost and impact marker together.
+
+Older config files are upgraded automatically and keep their existing countdown and trajectory settings.
 
 ## Target
 
