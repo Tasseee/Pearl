@@ -22,6 +22,7 @@ public final class PearlPreviewConfigScreen extends Screen {
     private Button ownPearlsButton;
     private Button otherPearlsButton;
     private Button arrivalEffectButton;
+    private Button totemRefillButton;
 
     public PearlPreviewConfigScreen(Screen parent) {
         super(Component.translatable("screen.pearlpreview.title"));
@@ -74,11 +75,17 @@ public final class PearlPreviewConfigScreen extends Screen {
                     PearlPreviewConfig.setArrivalEffectEnabled(!PearlPreviewConfig.isArrivalEffectEnabled());
                     refreshLabels();
                 }));
+        totemRefillButton = addRenderableWidget(makeButton(left, top + BUTTON_GAP * 7, toggleLabel(
+                "screen.pearlpreview.totem-refill", PearlPreviewConfig.isTotemRefillEnabled()),
+                button -> {
+                    PearlPreviewConfig.setTotemRefillEnabled(!PearlPreviewConfig.isTotemRefillEnabled());
+                    refreshLabels();
+                }));
 
         addRenderableWidget(Button.builder(
                 Component.translatable("screen.pearlpreview.done"),
                 button -> onClose()
-        ).bounds(left, top + BUTTON_GAP * 7, BUTTON_WIDTH, BUTTON_HEIGHT).build());
+        ).bounds(left, top + BUTTON_GAP * 8, BUTTON_WIDTH, BUTTON_HEIGHT).build());
     }
 
     private Button makeButton(int x, int y, Component label, Button.OnPress action) {
@@ -115,6 +122,8 @@ public final class PearlPreviewConfigScreen extends Screen {
                 "screen.pearlpreview.others", PearlPreviewConfig.isOtherPearlsEnabled()));
         arrivalEffectButton.setMessage(toggleLabel(
                 "screen.pearlpreview.arrival", PearlPreviewConfig.isArrivalEffectEnabled()));
+        totemRefillButton.setMessage(toggleLabel(
+                "screen.pearlpreview.totem-refill", PearlPreviewConfig.isTotemRefillEnabled()));
     }
 
     @Override
