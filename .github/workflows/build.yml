@@ -19,9 +19,24 @@ jobs:
       - name: Build mod
         id: build
         continue-on-error: true
+        shell: bash
         run: |
           set -o pipefail
-          gradle build --stacktrace --console=plain 2>&1 | tee build.log
+          if gradle build --stacktrace --console=plain > build.log 2>&1; then
+            cat build.log
+            echo "failure_summary=none" >> "$GITHUB_OUTPUT"
+          else
+            cat build.log
+            summary="$(grep -E 'error:|What went wrong:|Execution failed for task|Could not resolve|Could not find|FAILURE:' build.log | tail -n 1 | tr '\n' ' ' | cut -c1-180)"
+            if [ -z "$summary" ]; then
+              summary="$(tail -n 3 build.log | tr '\n' ' ' | cut -c1-180)"
+            fi
+            summary="${summary//%/%25}"
+            summary="${summary//\r/%0D}"
+            summary="${summary//\n/%0A}"
+            echo "failure_summary=$summary" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
       - name: Upload build log on failure
         if: always() && steps.build.outcome == 'failure'
         uses: actions/upload-artifact@v4
@@ -38,6 +53,6 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
-      - name: Fail when Gradle build failed
+      - name: "Build failure: ${{ steps.build.outputs.failure_summary }}"
         if: steps.build.outcome == 'failure'
         run: exit 1
