@@ -34,9 +34,18 @@ public final class PearlTrajectoryPredictor {
     }
 
     public static Prediction predict(Level level, Entity pearl) {
+        Entity owner = pearl instanceof Projectile projectile ? projectile.getOwner() : null;
+        return predict(level, pearl, owner);
+    }
+
+    /**
+     * Simulates a projectile while using an explicit owner for collision
+     * filtering. This is useful for client-only previews that must not register
+     * themselves as real owned pearls.
+     */
+    public static Prediction predict(Level level, Entity pearl, Entity owner) {
         Vec3 position = pearl.position();
         Vec3 velocity = pearl.getDeltaMovement();
-        Entity owner = pearl instanceof Projectile projectile ? projectile.getOwner() : null;
         List<Vec3> path = new ArrayList<>();
         path.add(position);
 
