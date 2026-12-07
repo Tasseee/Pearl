@@ -99,14 +99,11 @@ public final class PearlPreviewClient implements ClientModInitializer {
                                 .getBytes(StandardCharsets.UTF_8)
                 );
 
+                // Use the same owner-and-stack constructor as the real
+                // throwable item projectile. It initializes the pearl at the
+                // player's launch position and keeps the held item data intact.
                 ThrownEnderpearl simulatedPearl =
-                        new ThrownEnderpearl(EntityType.ENDER_PEARL, client.level);
-                simulatedPearl.setOwner(client.player);
-                simulatedPearl.setPos(
-                        client.player.getX(),
-                        client.player.getEyeY() - 0.1,
-                        client.player.getZ()
-                );
+                        new ThrownEnderpearl(client.level, client.player, heldPearl.copy());
                 simulatedPearl.shootFromRotation(
                         client.player,
                         client.player.getXRot(),
@@ -214,7 +211,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
                         continue;
                     }
 
-                    boolean uncertain = prediction.entityUncertain();
+                    boolean uncertain = prediction.entityUncertain() || !prediction.hitBlock();
                     int red = uncertain ? 255 : 70;
                     int green = uncertain ? 150 : 205;
                     int blue = uncertain ? 65 : 255;
