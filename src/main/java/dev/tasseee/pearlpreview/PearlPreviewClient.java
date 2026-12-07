@@ -8,24 +8,32 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 public final class PearlPreviewClient implements ClientModInitializer {
     private static final double TRACKING_RANGE = 128.0;
+    private static final double GHOST_SMOOTHING = 0.45;
+    private static final double MARKER_HALF_SIZE = 0.28;
 
     private static final Map<UUID, ActivePrediction> PREDICTIONS =
             new ConcurrentHashMap<>();
     private static final Map<UUID, EntityRenderState> GHOST_RENDER_STATES =
+            new ConcurrentHashMap<>();
+    private static final Map<UUID, Vec3> SMOOTHED_GHOST_POSITIONS =
             new ConcurrentHashMap<>();
     private static final Set<EntityRenderState> SUBMITTING_GHOST_STATES =
             Collections.newSetFromMap(new IdentityHashMap<>());
@@ -42,6 +50,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
             if (client.level == null || client.player == null) {
                 PREDICTIONS.clear();
                 GHOST_RENDER_STATES.clear();
+                SMOOTHED_GHOST_POSITIONS.clear();
                 return;
             }
 
@@ -71,28 +80,31 @@ public final class PearlPreviewClient implements ClientModInitializer {
             }
             PREDICTIONS.keySet().removeIf(id -> !activePearls.contains(id));
             GHOST_RENDER_STATES.keySet().removeIf(id -> !activePearls.contains(id));
+            SMOOTHED_GHOST_POSITIONS.keySet().removeIf(id -> !activePearls.contains(id));
         });
 
-        // Build a fresh player render state for each pearl during the extraction
-        // phase. Every preview therefore keeps the thrower's current skin,
-        // model variant, clothing layers and animation state.
+        // Build fresh render states during extraction. Each preview uses the
+        // thrower's skin and model, while its destination is gently interpolated.
         WorldRenderEvents.END_EXTRACTION.register(context -> {
             Minecraft client = Minecraft.getInstance();
             if (client.level == null || client.player == null || PREDICTIONS.isEmpty()) {
                 GHOST_RENDER_STATES.clear();
+                SMOOTHED_GHOST_POSITIONS.clear();
                 return;
             }
 
             var dispatcher = client.getEntityRenderDispatcher();
             Map<UUID, EntityRenderState> prepared = new ConcurrentHashMap<>();
+            Set<UUID> renderableGhosts = ConcurrentHashMap.newKeySet();
 
             for (var entry : PREDICTIONS.entrySet()) {
                 ActivePrediction active = entry.getValue();
                 PearlTrajectoryPredictor.Prediction prediction = active.trajectory();
 
-                // Render only confirmed block impacts. Simulation timeouts and
-                // uncertain entity/environment collisions must not look exact.
+                // Do not turn timeouts or uncertain entity/environment hits
+                // into a seemingly exact player destination.
                 if (!prediction.hitBlock() || prediction.entityUncertain()) {
+                    SMOOTHED_GHOST_POSITIONS.remove(entry.getKey());
                     continue;
                 }
 
@@ -101,17 +113,25 @@ public final class PearlPreviewClient implements ClientModInitializer {
                     continue;
                 }
 
-                var destination = prediction.position();
-                state.x = destination.x;
-                state.y = destination.y;
-                state.z = destination.z;
+                Vec3 destination = prediction.position();
+                Vec3 displayPosition = SMOOTHED_GHOST_POSITIONS.compute(
+                        entry.getKey(),
+                        (id, previous) -> previous == null
+                                ? destination
+                                : previous.lerp(destination, GHOST_SMOOTHING)
+                );
+                renderableGhosts.add(entry.getKey());
+
+                state.x = displayPosition.x;
+                state.y = displayPosition.y;
+                state.z = displayPosition.z;
                 state.isInvisible = false;
                 state.displayFireAnimation = false;
                 state.nameTag = PearlPreviewConfig.isCountdownEnabled()
                         ? Component.literal(String.format(
                                 Locale.ROOT,
                                 "%.1fs",
-                                prediction.ticks() / 20.0
+                                Math.max(0.0, prediction.ticks() / 20.0)
                         ))
                         : null;
                 state.shadowRadius = 0.0F;
@@ -119,20 +139,65 @@ public final class PearlPreviewClient implements ClientModInitializer {
                 prepared.put(entry.getKey(), state);
             }
 
+            SMOOTHED_GHOST_POSITIONS.keySet().removeIf(id -> !renderableGhosts.contains(id));
             GHOST_RENDER_STATES.clear();
             GHOST_RENDER_STATES.putAll(prepared);
         });
 
-        // Submit during the entity pass, with camera-relative coordinates.
+        // Draw the simulated trajectory and impact marker, then submit all
+        // player ghosts. Line vertices are camera-relative like entity submits.
         WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
-            if (GHOST_RENDER_STATES.isEmpty()) {
+            if (PREDICTIONS.isEmpty() && GHOST_RENDER_STATES.isEmpty()) {
                 return;
             }
 
             var camera = context.worldState().cameraRenderState;
             var cameraPosition = camera.pos;
-            var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
 
+            if (PearlPreviewConfig.isTrajectoryEnabled() && !PREDICTIONS.isEmpty()) {
+                VertexConsumer lines = context.consumers().getBuffer(RenderTypes.linesTranslucent());
+                PoseStack.Pose pose = context.matrices().last();
+
+                for (ActivePrediction active : PREDICTIONS.values()) {
+                    PearlTrajectoryPredictor.Prediction prediction = active.trajectory();
+                    var path = prediction.path();
+                    if (path.size() < 2) {
+                        continue;
+                    }
+
+                    boolean uncertain = prediction.entityUncertain();
+                    int red = uncertain ? 255 : 70;
+                    int green = uncertain ? 150 : 205;
+                    int blue = uncertain ? 65 : 255;
+                    int alpha = 220;
+
+                    for (int i = 1; i < path.size(); i++) {
+                        addLine(
+                                lines,
+                                pose,
+                                cameraPosition,
+                                path.get(i - 1),
+                                path.get(i),
+                                red,
+                                green,
+                                blue,
+                                alpha
+                        );
+                    }
+
+                    if (prediction.hitBlock()
+                            && !prediction.entityUncertain()
+                            && PearlPreviewConfig.isImpactMarkerEnabled()) {
+                        drawImpactMarker(lines, pose, cameraPosition, prediction.position());
+                    }
+                }
+            }
+
+            if (GHOST_RENDER_STATES.isEmpty()) {
+                return;
+            }
+
+            var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
             for (EntityRenderState state : GHOST_RENDER_STATES.values()) {
                 if (!(state instanceof LivingEntityRenderState)) {
                     continue;
@@ -156,6 +221,70 @@ public final class PearlPreviewClient implements ClientModInitializer {
         });
 
         PearlPreview.LOGGER.info("Pearl Preview client initialized.");
+    }
+
+    private static void drawImpactMarker(
+            VertexConsumer lines,
+            PoseStack.Pose pose,
+            Vec3 cameraPosition,
+            Vec3 center
+    ) {
+        double size = MARKER_HALF_SIZE;
+        addLine(
+                lines, pose, cameraPosition,
+                center.add(-size, 0.0, 0.0), center.add(size, 0.0, 0.0),
+                255, 215, 70, 255
+        );
+        addLine(
+                lines, pose, cameraPosition,
+                center.add(0.0, -size, 0.0), center.add(0.0, size, 0.0),
+                255, 215, 70, 255
+        );
+        addLine(
+                lines, pose, cameraPosition,
+                center.add(0.0, 0.0, -size), center.add(0.0, 0.0, size),
+                255, 215, 70, 255
+        );
+    }
+
+    private static void addLine(
+            VertexConsumer lines,
+            PoseStack.Pose pose,
+            Vec3 cameraPosition,
+            Vec3 start,
+            Vec3 end,
+            int red,
+            int green,
+            int blue,
+            int alpha
+    ) {
+        Vec3 direction = end.subtract(start);
+        double length = direction.length();
+        if (length < 1.0E-5) {
+            return;
+        }
+
+        float normalX = (float) (direction.x / length);
+        float normalY = (float) (direction.y / length);
+        float normalZ = (float) (direction.z / length);
+
+        lines.addVertex(
+                        pose,
+                        (float) (start.x - cameraPosition.x),
+                        (float) (start.y - cameraPosition.y),
+                        (float) (start.z - cameraPosition.z)
+                )
+                .setColor(red, green, blue, alpha)
+                .setNormal(pose, normalX, normalY, normalZ);
+
+        lines.addVertex(
+                        pose,
+                        (float) (end.x - cameraPosition.x),
+                        (float) (end.y - cameraPosition.y),
+                        (float) (end.z - cameraPosition.z)
+                )
+                .setColor(red, green, blue, alpha)
+                .setNormal(pose, normalX, normalY, normalZ);
     }
 
     private record ActivePrediction(
