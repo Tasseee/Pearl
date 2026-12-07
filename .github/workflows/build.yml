@@ -15,7 +15,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.2.1"
+          gradle-version: "9.9.1"
       - name: Build mod
         id: build
         continue-on-error: true
