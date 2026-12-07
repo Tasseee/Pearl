@@ -20,6 +20,8 @@ import net.minecraft.world.entity.projectile.Projectile;
 public final class PearlPreviewClient implements ClientModInitializer {
     private static final Map<UUID, PearlTrajectoryPredictor.Prediction> PREDICTIONS =
             new ConcurrentHashMap<>();
+    private static final Map<UUID, EntityRenderState> GHOST_RENDER_STATES =
+            new ConcurrentHashMap<>();
     private static final Set<EntityRenderState> SUBMITTING_GHOST_STATES =
             Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -32,6 +34,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level == null || client.player == null) {
                 PREDICTIONS.clear();
+                GHOST_RENDER_STATES.clear();
                 return;
             }
 
@@ -52,15 +55,22 @@ public final class PearlPreviewClient implements ClientModInitializer {
                 }
             }
             PREDICTIONS.keySet().removeIf(id -> !activePearls.contains(id));
+            GHOST_RENDER_STATES.keySet().removeIf(id -> !activePearls.contains(id));
         });
 
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+        // Build a fresh player render state for each pearl during the extraction
+        // phase. Every preview therefore keeps the local player's current skin,
+        // model variant, clothing layers and animation state.
+        WorldRenderEvents.END_EXTRACTION.register(context -> {
             Minecraft client = Minecraft.getInstance();
             if (client.level == null || client.player == null || PREDICTIONS.isEmpty()) {
+                GHOST_RENDER_STATES.clear();
                 return;
             }
 
             var dispatcher = client.getEntityRenderDispatcher();
+            Map<UUID, EntityRenderState> prepared = new ConcurrentHashMap<>();
+
             for (var entry : PREDICTIONS.entrySet()) {
                 PearlTrajectoryPredictor.Prediction prediction = entry.getValue();
                 if (prediction.entityUncertain()) {
@@ -68,7 +78,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
                 }
 
                 EntityRenderState state = dispatcher.extractEntity(client.player, 1.0F);
-                if (!(state instanceof LivingEntityRenderState livingState)) {
+                if (!(state instanceof LivingEntityRenderState)) {
                     continue;
                 }
 
@@ -81,15 +91,36 @@ public final class PearlPreviewClient implements ClientModInitializer {
                 state.nameTag = null;
                 state.shadowRadius = 0.0F;
                 state.shadowPieces.clear();
+                prepared.put(entry.getKey(), state);
+            }
+
+            GHOST_RENDER_STATES.clear();
+            GHOST_RENDER_STATES.putAll(prepared);
+        });
+
+        // Submit during the entity pass, with camera-relative coordinates.
+        WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
+            if (GHOST_RENDER_STATES.isEmpty()) {
+                return;
+            }
+
+            var camera = context.worldState().cameraRenderState;
+            var cameraPosition = camera.pos;
+            var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+
+            for (EntityRenderState state : GHOST_RENDER_STATES.values()) {
+                if (!(state instanceof LivingEntityRenderState livingState)) {
+                    continue;
+                }
 
                 SUBMITTING_GHOST_STATES.add(state);
                 try {
                     dispatcher.submit(
                             state,
-                            context.worldState().cameraRenderState,
-                            destination.x,
-                            destination.y,
-                            destination.z,
+                            camera,
+                            state.x - cameraPosition.x,
+                            state.y - cameraPosition.y,
+                            state.z - cameraPosition.z,
                             context.matrices(),
                             context.commandQueue()
                     );
