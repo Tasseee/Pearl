@@ -73,6 +73,8 @@ public final class PearlTrajectoryPredictor {
                     .inflate(ENTITY_QUERY_MARGIN);
             boolean ownerStillOverlapping = owner != null
                     && currentPearlBounds.intersects(owner.getBoundingBox());
+            final Vec3 segmentStart = position;
+            final Vec3 pathEnd = segmentEnd;
 
             boolean entityMayIntercept = !level.getEntities(
                     pearl,
@@ -81,7 +83,7 @@ public final class PearlTrajectoryPredictor {
                             && (candidate != owner || !ownerStillOverlapping)
                             && candidate.getBoundingBox()
                                     .inflate(ENTITY_HITBOX_INFLATION)
-                                    .clip(position, segmentEnd)
+                                    .clip(segmentStart, pathEnd)
                                     .isPresent()
             ).isEmpty();
 
