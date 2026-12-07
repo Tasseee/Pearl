@@ -17,20 +17,28 @@ Pearl Preview displays a semi-transparent copy of the player who threw each near
 - Offers three destination display modes: the thrower's ghost player, an impact marker, or both.
 - Displays an estimated countdown in seconds above each ghost, based on the simulated ticks remaining until the predicted impact.
 - Smoothly interpolates ghost positions when consecutive predictions shift, reducing visual jitter.
-- Lets the countdown, trajectory, held-item preview and destination display mode be configured in `config/pearlpreview.properties`.
+- Includes an in-game settings screen, opened with `O` by default (the key can be changed under Controls).
+- Lets you independently enable or disable your own pearl previews and other players' pearl previews.
+- Plays a small portal-particle burst when a tracked pearl reaches a confirmed block impact.
+- Lets the countdown, trajectory, held-item preview, own/other pearl previews, arrival effect and destination display mode be configured in-game or in `config/pearlpreview.properties`.
 - Removes previews when the pearl is no longer tracked as active.
 
 The path, countdown and destination are client-side estimates, not guarantees of the server's final teleport. Server corrections, moving entities, special blocks, fluids and environment changes can affect the result.
 
 ## Settings
 
-The file `config/pearlpreview.properties` is created automatically on first launch:
+The settings screen opens with `O` by default; change the key in Minecraft's Controls menu. Changes are saved automatically to `config/pearlpreview.properties`.
+
+The file is created automatically on first launch:
 
 ```properties
 countdown.enabled=true
 trajectory.enabled=true
 held-preview.enabled=true
 preview.mode=ghost
+own-pearls.enabled=true
+other-pearls.enabled=true
+arrival-effect.enabled=true
 ```
 
 Set `held-preview.enabled` to `false` to disable the preview that appears while an ender pearl is in your hand.
