@@ -14,6 +14,9 @@
     "main": ["dev.tasseee.pearlpreview.PearlPreview"],
     "client": ["dev.tasseee.pearlpreview.PearlPreviewClient"]
   },
+  "mixins": [
+    "pearlpreview.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.18.1",
     "minecraft": "1.21.11",
