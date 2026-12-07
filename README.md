@@ -12,10 +12,12 @@ Pearl Preview displays a semi-transparent copy of the player who threw each near
 - Uses Minecraft's block-collider ray trace, so non-full-block collision shapes are considered.
 - Marks possible entity hits, fluids, bubble columns and portal interactions as uncertain; uncertain predictions are not drawn.
 - Draws a preview only when the simulation finds a confirmed block impact. A simulation timeout is not shown as a valid destination.
+- Displays an estimated countdown in seconds above each ghost, based on the simulated ticks remaining until the predicted impact.
+- Lets the countdown be enabled or disabled in `config/pearlpreview.properties` with `countdown.enabled=true` or `false`. The file is created automatically on first launch.
 - Builds a separate player render state for every pearl and draws it with a translucent skin render type.
 - Removes the preview when the pearl is no longer tracked as active.
 
-The prediction is a client-side estimate, not a guarantee of the server's final teleport. Server corrections, moving entities, special blocks and environment changes can affect the result.
+The countdown and destination are client-side estimates, not guarantees of the server's final teleport. Server corrections, moving entities, special blocks and environment changes can affect the result.
 
 ## Target
 
