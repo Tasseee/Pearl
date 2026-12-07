@@ -12,7 +12,7 @@ import java.util.Properties;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
- * Small client-side settings file for Pearl Preview.
+ * Client-side settings for Pearl Preview.
  */
 public final class PearlPreviewConfig {
     private static final Path CONFIG_FILE =
@@ -21,6 +21,9 @@ public final class PearlPreviewConfig {
     private static boolean countdownEnabled = true;
     private static boolean trajectoryEnabled = true;
     private static boolean heldPreviewEnabled = true;
+    private static boolean ownPearlsEnabled = true;
+    private static boolean otherPearlsEnabled = true;
+    private static boolean arrivalEffectEnabled = true;
     private static PreviewMode previewMode = PreviewMode.GHOST;
 
     private PearlPreviewConfig() {
@@ -31,71 +34,78 @@ public final class PearlPreviewConfig {
 
         try {
             Files.createDirectories(CONFIG_FILE.getParent());
-
-            if (Files.notExists(CONFIG_FILE)) {
-                properties.setProperty("countdown.enabled", "true");
-                properties.setProperty("trajectory.enabled", "true");
-                properties.setProperty("held-preview.enabled", "true");
-                properties.setProperty("preview.mode", "ghost");
-                try (Writer writer = Files.newBufferedWriter(
-                        CONFIG_FILE,
-                        StandardCharsets.UTF_8
-                )) {
-                    properties.store(writer, "Pearl Preview client settings");
-                }
-            } else {
-                try (Reader reader = Files.newBufferedReader(
-                        CONFIG_FILE,
-                        StandardCharsets.UTF_8
-                )) {
+            if (Files.exists(CONFIG_FILE)) {
+                try (Reader reader = Files.newBufferedReader(CONFIG_FILE, StandardCharsets.UTF_8)) {
                     properties.load(reader);
-                }
-
-                // Add new settings to older config files without
-                // overwriting any of the user's existing preferences.
-                boolean needsSave = false;
-                if (!properties.containsKey("preview.mode")) {
-                    properties.setProperty("preview.mode", "ghost");
-                    needsSave = true;
-                }
-                if (!properties.containsKey("held-preview.enabled")) {
-                    properties.setProperty("held-preview.enabled", "true");
-                    needsSave = true;
-                }
-                if (needsSave) {
-                    try (Writer writer = Files.newBufferedWriter(
-                            CONFIG_FILE,
-                            StandardCharsets.UTF_8
-                    )) {
-                        properties.store(writer, "Pearl Preview client settings");
-                    }
                 }
             }
 
-            countdownEnabled = Boolean.parseBoolean(
-                    properties.getProperty("countdown.enabled", "true")
-            );
-            trajectoryEnabled = Boolean.parseBoolean(
-                    properties.getProperty("trajectory.enabled", "true")
-            );
-            heldPreviewEnabled = Boolean.parseBoolean(
-                    properties.getProperty("held-preview.enabled", "true")
-            );
-            previewMode = switch (properties.getProperty("preview.mode", "ghost")
-                    .trim().toLowerCase(Locale.ROOT)) {
-                case "marker" -> PreviewMode.MARKER;
-                case "both" -> PreviewMode.BOTH;
-                default -> PreviewMode.GHOST;
-            };
+            boolean changed = putDefault(properties, "countdown.enabled", "true");
+            changed |= putDefault(properties, "trajectory.enabled", "true");
+            changed |= putDefault(properties, "held-preview.enabled", "true");
+            changed |= putDefault(properties, "preview.mode", "ghost");
+            changed |= putDefault(properties, "own-pearls.enabled", "true");
+            changed |= putDefault(properties, "other-pearls.enabled", "true");
+            changed |= putDefault(properties, "arrival-effect.enabled", "true");
+
+            countdownEnabled = Boolean.parseBoolean(properties.getProperty("countdown.enabled"));
+            trajectoryEnabled = Boolean.parseBoolean(properties.getProperty("trajectory.enabled"));
+            heldPreviewEnabled = Boolean.parseBoolean(properties.getProperty("held-preview.enabled"));
+            ownPearlsEnabled = Boolean.parseBoolean(properties.getProperty("own-pearls.enabled"));
+            otherPearlsEnabled = Boolean.parseBoolean(properties.getProperty("other-pearls.enabled"));
+            arrivalEffectEnabled = Boolean.parseBoolean(properties.getProperty("arrival-effect.enabled"));
+            previewMode = parseMode(properties.getProperty("preview.mode"));
+
+            if (changed || !Files.exists(CONFIG_FILE)) {
+                write(properties);
+            }
         } catch (IOException exception) {
-            countdownEnabled = true;
-            trajectoryEnabled = true;
-            heldPreviewEnabled = true;
-            previewMode = PreviewMode.GHOST;
-            PearlPreview.LOGGER.warn(
-                    "Could not read Pearl Preview settings; using defaults.",
-                    exception
-            );
+            PearlPreview.LOGGER.warn("Could not read Pearl Preview settings; using defaults.", exception);
+        }
+    }
+
+    private static boolean putDefault(Properties properties, String key, String value) {
+        if (properties.containsKey(key)) {
+            return false;
+        }
+        properties.setProperty(key, value);
+        return true;
+    }
+
+    private static PreviewMode parseMode(String value) {
+        return switch (value.trim().toLowerCase(Locale.ROOT)) {
+            case "marker" -> PreviewMode.MARKER;
+            case "both" -> PreviewMode.BOTH;
+            default -> PreviewMode.GHOST;
+        };
+    }
+
+    private static void save() {
+        Properties properties = new Properties();
+        try {
+            if (Files.exists(CONFIG_FILE)) {
+                try (Reader reader = Files.newBufferedReader(CONFIG_FILE, StandardCharsets.UTF_8)) {
+                    properties.load(reader);
+                }
+            }
+
+            properties.setProperty("countdown.enabled", Boolean.toString(countdownEnabled));
+            properties.setProperty("trajectory.enabled", Boolean.toString(trajectoryEnabled));
+            properties.setProperty("held-preview.enabled", Boolean.toString(heldPreviewEnabled));
+            properties.setProperty("preview.mode", previewMode.name().toLowerCase(Locale.ROOT));
+            properties.setProperty("own-pearls.enabled", Boolean.toString(ownPearlsEnabled));
+            properties.setProperty("other-pearls.enabled", Boolean.toString(otherPearlsEnabled));
+            properties.setProperty("arrival-effect.enabled", Boolean.toString(arrivalEffectEnabled));
+            write(properties);
+        } catch (IOException exception) {
+            PearlPreview.LOGGER.warn("Could not save Pearl Preview settings.", exception);
+        }
+    }
+
+    private static void write(Properties properties) throws IOException {
+        Files.createDirectories(CONFIG_FILE.getParent());
+        try (Writer writer = Files.newBufferedWriter(CONFIG_FILE, StandardCharsets.UTF_8)) {
+            properties.store(writer, "Pearl Preview client settings");
         }
     }
 
@@ -103,12 +113,54 @@ public final class PearlPreviewConfig {
         return countdownEnabled;
     }
 
+    public static void setCountdownEnabled(boolean enabled) {
+        countdownEnabled = enabled;
+        save();
+    }
+
     public static boolean isTrajectoryEnabled() {
         return trajectoryEnabled;
     }
 
+    public static void setTrajectoryEnabled(boolean enabled) {
+        trajectoryEnabled = enabled;
+        save();
+    }
+
     public static boolean isHeldPreviewEnabled() {
         return heldPreviewEnabled;
+    }
+
+    public static void setHeldPreviewEnabled(boolean enabled) {
+        heldPreviewEnabled = enabled;
+        save();
+    }
+
+    public static boolean isOwnPearlsEnabled() {
+        return ownPearlsEnabled;
+    }
+
+    public static void setOwnPearlsEnabled(boolean enabled) {
+        ownPearlsEnabled = enabled;
+        save();
+    }
+
+    public static boolean isOtherPearlsEnabled() {
+        return otherPearlsEnabled;
+    }
+
+    public static void setOtherPearlsEnabled(boolean enabled) {
+        otherPearlsEnabled = enabled;
+        save();
+    }
+
+    public static boolean isArrivalEffectEnabled() {
+        return arrivalEffectEnabled;
+    }
+
+    public static void setArrivalEffectEnabled(boolean enabled) {
+        arrivalEffectEnabled = enabled;
+        save();
     }
 
     public static boolean isGhostEnabled() {
@@ -117,6 +169,19 @@ public final class PearlPreviewConfig {
 
     public static boolean isMarkerEnabled() {
         return previewMode != PreviewMode.GHOST;
+    }
+
+    public static String getPreviewModeKey() {
+        return previewMode.name().toLowerCase(Locale.ROOT);
+    }
+
+    public static void cyclePreviewMode() {
+        previewMode = switch (previewMode) {
+            case GHOST -> PreviewMode.MARKER;
+            case MARKER -> PreviewMode.BOTH;
+            case BOTH -> PreviewMode.GHOST;
+        };
+        save();
     }
 
     private enum PreviewMode {
