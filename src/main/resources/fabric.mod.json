@@ -15,7 +15,10 @@
     "client": ["dev.tasseee.pearlpreview.PearlPreviewClient"]
   },
   "mixins": [
-    "pearlpreview.mixins.json"
+    {
+      "config": "pearlpreview.mixins.json",
+      "environment": "client"
+    }
   ],
   "depends": {
     "fabricloader": ">=0.18.1",
