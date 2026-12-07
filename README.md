@@ -6,10 +6,12 @@ Pearl Preview displays a semi-transparent copy of the player who threw each near
 
 ## Current implementation
 
-- Tracks each nearby ender pearl independently, including pearls thrown by other players.
-- Simulates the pearl's current velocity with vanilla gravity and drag.
+- Tracks nearby ender pearls thrown by **you and other players** independently, as long as their player owner is available to the client.
+- Searches within 128 blocks of the local player.
+- Simulates each pearl's current velocity with vanilla gravity and drag.
 - Uses Minecraft's block-collider ray trace, so non-full-block collision shapes are considered.
 - Marks possible entity hits, fluids, bubble columns and portal interactions as uncertain; uncertain predictions are not drawn.
+- Draws a preview only when the simulation finds a confirmed block impact. A simulation timeout is not shown as a valid destination.
 - Builds a separate player render state for every pearl and draws it with a translucent skin render type.
 - Removes the preview when the pearl is no longer tracked as active.
 
