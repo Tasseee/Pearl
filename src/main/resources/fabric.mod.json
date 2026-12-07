@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "pearlpreview",
+  "version": "${version}",
+  "name": "Pearl Preview",
+  "description": "Shows a translucent preview of your predicted ender pearl teleport position.",
+  "authors": ["Tasseee"],
+  "contact": {
+    "sources": "https://github.com/Tasseee/Pearl"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "main": ["dev.tasseee.pearlpreview.PearlPreview"],
+    "client": ["dev.tasseee.pearlpreview.PearlPreviewClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
