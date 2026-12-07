@@ -14,5 +14,6 @@
   "screen.pearlpreview.arrival": "Ankunftseffekt: %s",
   "screen.pearlpreview.done": "Fertig",
   "options.on": "AN",
-  "options.off": "AUS"
+  "options.off": "AUS",
+  "screen.pearlpreview.totem-refill": "Show totem refill timer: %s"
 }
