@@ -27,4 +27,4 @@ The prediction is a client-side estimate, not a guarantee of the server's final 
 
 Run `gradle build` from the project root. The remapped mod JAR is expected in `build/libs/`.
 
-A successful build and in-game test have **not yet been confirmed**. Do not treat this repository state as a tested release. The GitHub Actions workflow is configured to build the project and upload the JAR as an artifact when the workflow runs successfully.
+The GitHub Actions build completed successfully on 7 December 2026 using Gradle 9.9.1 and Java 25; the produced mod classes target Java 21. The JAR was checked for the expected mod entry points and mixin configuration. An in-game test has **not yet been performed**, so this is a build-verified preview release, not a gameplay-verified release. The GitHub Actions workflow uploads the JAR as an artifact.
