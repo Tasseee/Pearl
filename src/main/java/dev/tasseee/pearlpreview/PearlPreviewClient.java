@@ -2,6 +2,7 @@ package dev.tasseee.pearlpreview;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -13,6 +14,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -34,6 +36,8 @@ public final class PearlPreviewClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        PearlPreviewConfig.load();
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level == null || client.player == null) {
                 PREDICTIONS.clear();
@@ -103,7 +107,13 @@ public final class PearlPreviewClient implements ClientModInitializer {
                 state.z = destination.z;
                 state.isInvisible = false;
                 state.displayFireAnimation = false;
-                state.nameTag = null;
+                state.nameTag = PearlPreviewConfig.isCountdownEnabled()
+                        ? Component.literal(String.format(
+                                Locale.ROOT,
+                                "%.1fs",
+                                prediction.ticks() / 20.0
+                        ))
+                        : null;
                 state.shadowRadius = 0.0F;
                 state.shadowPieces.clear();
                 prepared.put(entry.getKey(), state);
