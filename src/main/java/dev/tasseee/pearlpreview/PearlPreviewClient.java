@@ -23,6 +23,7 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -61,7 +62,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
                 "key.pearlpreview.open_settings",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_O,
-                "category.pearlpreview"
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("pearlpreview", "main"))
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
