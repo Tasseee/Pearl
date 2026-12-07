@@ -99,11 +99,17 @@ public final class PearlPreviewClient implements ClientModInitializer {
                                 .getBytes(StandardCharsets.UTF_8)
                 );
 
-                // Use the same owner-and-stack constructor as the real
-                // throwable item projectile. It initializes the pearl at the
-                // player's launch position and keeps the held item data intact.
+                // Keep the preview projectile detached from the player's
+                // real owned-pearl tracking. The explicit owner is passed to the
+                // predictor only for correct owner-hit filtering.
                 ThrownEnderpearl simulatedPearl =
-                        new ThrownEnderpearl(client.level, client.player, heldPearl.copy());
+                        new ThrownEnderpearl(EntityType.ENDER_PEARL, client.level);
+                simulatedPearl.setItem(heldPearl.copy());
+                simulatedPearl.setPos(
+                        client.player.getX(),
+                        client.player.getEyeY() - 0.1,
+                        client.player.getZ()
+                );
                 simulatedPearl.shootFromRotation(
                         client.player,
                         client.player.getXRot(),
@@ -118,7 +124,11 @@ public final class PearlPreviewClient implements ClientModInitializer {
                         heldPreviewId,
                         new ActivePrediction(
                                 client.player,
-                                PearlTrajectoryPredictor.predict(client.level, simulatedPearl)
+                                PearlTrajectoryPredictor.predict(
+                                        client.level,
+                                        simulatedPearl,
+                                        client.player
+                                )
                         )
                 );
             }
