@@ -1,0 +1,18 @@
+{
+  "key.pearlpreview.open_settings": "Pearl-Preview-Einstellungen öffnen",
+  "category.pearlpreview": "Pearl Preview",
+  "screen.pearlpreview.title": "Pearl-Preview-Einstellungen",
+  "screen.pearlpreview.mode": "Anzeigemodus: %s",
+  "screen.pearlpreview.mode.ghost": "Ghost",
+  "screen.pearlpreview.mode.marker": "Marker",
+  "screen.pearlpreview.mode.both": "Ghost + Marker",
+  "screen.pearlpreview.countdown": "Countdown: %s",
+  "screen.pearlpreview.trajectory": "Flugbahn: %s",
+  "screen.pearlpreview.held": "Vorschau beim Halten: %s",
+  "screen.pearlpreview.own": "Eigene Pearls anzeigen: %s",
+  "screen.pearlpreview.others": "Pearls anderer Spieler anzeigen: %s",
+  "screen.pearlpreview.arrival": "Ankunftseffekt: %s",
+  "screen.pearlpreview.done": "Fertig",
+  "options.on": "AN",
+  "options.off": "AUS"
+}
