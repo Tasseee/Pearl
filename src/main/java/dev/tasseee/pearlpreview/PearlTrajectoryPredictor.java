@@ -84,6 +84,8 @@ public final class PearlTrajectoryPredictor {
             position = next;
         }
 
+        // Reaching the simulation limit is not a confirmed impact. The caller
+        // must not render a ghost at this fallback position.
         return new Prediction(position, MAX_TICKS, false, false);
     }
 
