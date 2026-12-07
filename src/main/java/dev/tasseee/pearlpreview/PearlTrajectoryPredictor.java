@@ -41,7 +41,12 @@ public final class PearlTrajectoryPredictor {
         path.add(position);
 
         for (int tick = 1; tick <= MAX_TICKS; tick++) {
-            // Advance using the velocity synchronized for the current tick.
+            // 1.21.11 throwable-projectile motion order: acceleration, drag,
+            // then position. This is intentionally applied before the raycast.
+            if (!pearl.isNoGravity()) {
+                velocity = velocity.add(0.0, -GRAVITY, 0.0);
+            }
+            velocity = velocity.scale(AIR_DRAG);
             Vec3 next = position.add(velocity);
 
             BlockHitResult blockHit = level.clip(new ClipContext(
@@ -96,14 +101,6 @@ public final class PearlTrajectoryPredictor {
             }
 
             position = next;
-
-            // Update motion for the following simulated tick. Water and special
-            // blocks are handled above as uncertain, so this is the air-flight
-            // estimate (0.99 drag and 0.03 gravity for an ender pearl).
-            velocity = velocity.scale(AIR_DRAG);
-            if (!pearl.isNoGravity()) {
-                velocity = velocity.add(0.0, -GRAVITY, 0.0);
-            }
         }
 
         // Reaching the simulation limit is not a confirmed impact. The caller
