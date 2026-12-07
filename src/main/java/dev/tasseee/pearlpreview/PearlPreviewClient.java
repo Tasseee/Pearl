@@ -9,15 +9,19 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -27,6 +31,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
 
 public final class PearlPreviewClient implements ClientModInitializer {
     private static final double TRACKING_RANGE = 128.0;
@@ -34,6 +39,8 @@ public final class PearlPreviewClient implements ClientModInitializer {
     private static final double MARKER_HALF_SIZE = 0.28;
 
     private static final Map<UUID, ActivePrediction> PREDICTIONS =
+            new ConcurrentHashMap<>();
+    private static final Map<UUID, ObservedPearl> OBSERVED_REAL_PEARLS =
             new ConcurrentHashMap<>();
     private static final Map<UUID, EntityRenderState> GHOST_RENDER_STATES =
             new ConcurrentHashMap<>();
@@ -50,11 +57,19 @@ public final class PearlPreviewClient implements ClientModInitializer {
     public void onInitializeClient() {
         PearlPreviewConfig.load();
 
+        KeyMapping openSettingsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.pearlpreview.open_settings",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_O,
+                "category.pearlpreview"
+        ));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level == null || client.player == null) {
                 PREDICTIONS.clear();
                 GHOST_RENDER_STATES.clear();
                 SMOOTHED_GHOST_POSITIONS.clear();
+                OBSERVED_REAL_PEARLS.clear();
                 return;
             }
 
@@ -65,6 +80,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
             );
 
             Set<UUID> activePearls = ConcurrentHashMap.newKeySet();
+            Map<UUID, ObservedPearl> observedThisTick = new ConcurrentHashMap<>();
             boolean ownPearlInFlight = false;
             for (Entity pearl : nearby) {
                 if (!(pearl instanceof Projectile projectile)
@@ -72,21 +88,55 @@ public final class PearlPreviewClient implements ClientModInitializer {
                     continue;
                 }
 
-                // Deliberately do not filter out client.player here: own pearls
-                // and pearls thrown by every other tracked player are included.
-                if (owner == client.player) {
+                boolean ownPearl = owner == client.player;
+                if (ownPearl) {
+                    // This remains true even when own previews are disabled:
+                    // a held preview must not reappear before the real pearl lands.
                     ownPearlInFlight = true;
+                }
+
+                PearlTrajectoryPredictor.Prediction prediction =
+                        PearlTrajectoryPredictor.predict(client.level, pearl);
+                observedThisTick.put(
+                        pearl.getUUID(),
+                        new ObservedPearl(prediction, pearl.position())
+                );
+
+                if ((ownPearl && !PearlPreviewConfig.isOwnPearlsEnabled())
+                        || (!ownPearl && !PearlPreviewConfig.isOtherPearlsEnabled())) {
+                    continue;
                 }
 
                 activePearls.add(pearl.getUUID());
                 PREDICTIONS.put(
                         pearl.getUUID(),
-                        new ActivePrediction(
-                                owner,
-                                PearlTrajectoryPredictor.predict(client.level, pearl)
-                        )
+                        new ActivePrediction(owner, prediction)
                 );
             }
+
+            // A real projectile disappearing close to its predicted block
+            // impact is treated as an arrival. A pearl merely leaving the
+            // tracking radius is ignored because its last position is not
+            // close to the predicted impact point.
+            if (PearlPreviewConfig.isArrivalEffectEnabled()) {
+                for (var entry : OBSERVED_REAL_PEARLS.entrySet()) {
+                    if (observedThisTick.containsKey(entry.getKey())) {
+                        continue;
+                    }
+
+                    ObservedPearl last = entry.getValue();
+                    PearlTrajectoryPredictor.Prediction prediction = last.prediction();
+                    boolean confirmedNearbyArrival = prediction.hitBlock()
+                            && !prediction.entityUncertain()
+                            && last.position().distanceTo(prediction.position()) <= 3.0
+                            && client.player.position().distanceTo(last.position()) <= 64.0;
+                    if (confirmedNearbyArrival) {
+                        spawnArrivalEffect(client.level, prediction.position());
+                    }
+                }
+            }
+            OBSERVED_REAL_PEARLS.clear();
+            OBSERVED_REAL_PEARLS.putAll(observedThisTick);
 
             // Add a local, non-spawned projectile estimate while the player
             // holds an ender pearl in either hand. Divergence is zero here:
@@ -102,6 +152,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
             // until it disappears on impact/teleport. Only then resume the
             // held-item preview, so the two previews never compete.
             if (PearlPreviewConfig.isHeldPreviewEnabled()
+                    && PearlPreviewConfig.isOwnPearlsEnabled()
                     && heldPearl != null
                     && !ownPearlInFlight) {
                 UUID heldPreviewId = UUID.nameUUIDFromBytes(
@@ -141,6 +192,12 @@ public final class PearlPreviewClient implements ClientModInitializer {
                                 )
                         )
                 );
+            }
+
+            while (openSettingsKey.consumeClick()) {
+                if (client.screen == null) {
+                    client.setScreen(new PearlPreviewConfigScreen(null));
+                }
             }
 
             PREDICTIONS.keySet().removeIf(id -> !activePearls.contains(id));
@@ -289,6 +346,34 @@ public final class PearlPreviewClient implements ClientModInitializer {
         PearlPreview.LOGGER.info("Pearl Preview client initialized.");
     }
 
+    private static void spawnArrivalEffect(net.minecraft.world.level.Level level, Vec3 position) {
+        // Compact portal-colored burst at the confirmed landing position.
+        for (int i = 0; i < 16; i++) {
+            double angle = (Math.PI * 2.0 * i) / 16.0;
+            double radius = 0.18 + (i % 3) * 0.08;
+            double x = position.x + Math.cos(angle) * radius;
+            double z = position.z + Math.sin(angle) * radius;
+            double y = position.y + 0.12 + (i % 4) * 0.12;
+
+            level.addParticle(
+                    ParticleTypes.PORTAL,
+                    x, y, z,
+                    Math.cos(angle) * 0.025,
+                    0.035 + (i % 3) * 0.015,
+                    Math.sin(angle) * 0.025
+            );
+            if (i % 2 == 0) {
+                level.addParticle(
+                        ParticleTypes.END_ROD,
+                        x, y, z,
+                        Math.cos(angle) * 0.012,
+                        0.045,
+                        Math.sin(angle) * 0.012
+                );
+            }
+        }
+    }
+
     private static void drawImpactMarker(
             VertexConsumer lines,
             PoseStack.Pose pose,
@@ -356,6 +441,12 @@ public final class PearlPreviewClient implements ClientModInitializer {
     private record ActivePrediction(
             Player owner,
             PearlTrajectoryPredictor.Prediction trajectory
+    ) {
+    }
+
+    private record ObservedPearl(
+            PearlTrajectoryPredictor.Prediction prediction,
+            Vec3 position
     ) {
     }
 }
