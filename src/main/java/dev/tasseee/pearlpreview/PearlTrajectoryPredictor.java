@@ -99,7 +99,7 @@ public final class PearlTrajectoryPredictor {
             // blocks are handled above as uncertain, so this is the air-flight
             // estimate (0.99 drag and 0.03 gravity for an ender pearl).
             velocity = velocity.scale(AIR_DRAG);
-            if (!pearl.hasNoGravity()) {
+            if (!pearl.isNoGravity()) {
                 velocity = velocity.add(0.0, -GRAVITY, 0.0);
             }
         }
