@@ -8,16 +8,28 @@ Pearl Preview displays a semi-transparent copy of the player who threw each near
 
 - Tracks nearby ender pearls thrown by **you and other players** independently, as long as their player owner is available to the client.
 - Searches within 128 blocks of the local player.
-- Simulates each pearl's current velocity with vanilla gravity and drag.
+- Simulates each pearl from its current synchronized position and velocity, advancing one tick at a time with the ender pearl's air-flight gravity and drag estimate.
 - Uses Minecraft's block-collider ray trace, so non-full-block collision shapes are considered.
-- Marks possible entity hits, fluids, bubble columns and portal interactions as uncertain; uncertain predictions are not drawn.
-- Draws a preview only when the simulation finds a confirmed block impact. A simulation timeout is not shown as a valid destination.
+- Checks possible entity intersections along the swept pearl path and ignores the thrower only while the pearl's simulated bounding box still overlaps them.
+- Samples each path segment for fluids, portals and bubble columns. These cases are marked uncertain rather than shown as a guaranteed destination.
+- Draws the predicted flight path. Possible entity/environment interceptions use a warning colour.
+- Draws a small 3D impact marker and a player preview only when the simulation finds a confirmed block impact.
 - Displays an estimated countdown in seconds above each ghost, based on the simulated ticks remaining until the predicted impact.
-- Lets the countdown be enabled or disabled in `config/pearlpreview.properties` with `countdown.enabled=true` or `false`. The file is created automatically on first launch.
-- Builds a separate player render state for every pearl and draws it with a translucent skin render type.
-- Removes the preview when the pearl is no longer tracked as active.
+- Smoothly interpolates ghost positions when consecutive predictions shift, reducing visual jitter.
+- Lets the countdown, trajectory and impact marker be toggled in `config/pearlpreview.properties`.
+- Removes previews when the pearl is no longer tracked as active.
 
-The countdown and destination are client-side estimates, not guarantees of the server's final teleport. Server corrections, moving entities, special blocks and environment changes can affect the result.
+The path, countdown and destination are client-side estimates, not guarantees of the server's final teleport. Server corrections, moving entities, special blocks, fluids and environment changes can affect the result.
+
+## Settings
+
+The file `config/pearlpreview.properties` is created automatically on first launch:
+
+```properties
+countdown.enabled=true
+trajectory.enabled=true
+impact-marker.enabled=true
+```
 
 ## Target
 
@@ -31,4 +43,4 @@ The countdown and destination are client-side estimates, not guarantees of the s
 
 Run `gradle build` from the project root. The remapped mod JAR is expected in `build/libs/`.
 
-The GitHub Actions build completed successfully on 7 December 2026 using Gradle 9.9.1 and Java 25; the produced mod classes target Java 21. The JAR was checked for the expected mod entry points and mixin configuration. An in-game test has **not yet been performed**, so this is a build-verified preview release, not a gameplay-verified release. The GitHub Actions workflow uploads the JAR as an artifact.
+The GitHub Actions workflow builds the mod on pushes and pull requests, then uploads the JAR as an artifact when the build succeeds. An in-game test is still required to verify prediction and rendering behavior on a live server.
