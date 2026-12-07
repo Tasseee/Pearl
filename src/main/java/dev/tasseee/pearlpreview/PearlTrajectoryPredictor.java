@@ -1,5 +1,8 @@
 package dev.tasseee.pearlpreview;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -13,8 +16,11 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Estimates the next ender-pearl collision from the live position and velocity.
- * Block hits use Minecraft's collision-shape ray trace. Entity and special
- * environment interactions are marked uncertain rather than guessed.
+ *
+ * The simulation starts from the pearl's current synchronized motion, advances
+ * one tick at a time, and checks Minecraft collision shapes and nearby entity
+ * hitboxes. Environments that need extra vanilla behavior are marked uncertain
+ * instead of presenting a guessed destination as exact.
  */
 public final class PearlTrajectoryPredictor {
     private static final int MAX_TICKS = 200;
@@ -22,6 +28,7 @@ public final class PearlTrajectoryPredictor {
     private static final double AIR_DRAG = 0.99;
     private static final double ENTITY_QUERY_MARGIN = 1.0;
     private static final double ENTITY_HITBOX_INFLATION = 0.3;
+    private static final double SAMPLES_PER_BLOCK = 4.0;
 
     private PearlTrajectoryPredictor() {
     }
@@ -30,10 +37,11 @@ public final class PearlTrajectoryPredictor {
         Vec3 position = pearl.position();
         Vec3 velocity = pearl.getDeltaMovement();
         Entity owner = pearl instanceof Projectile projectile ? projectile.getOwner() : null;
+        List<Vec3> path = new ArrayList<>();
+        path.add(position);
 
         for (int tick = 1; tick <= MAX_TICKS; tick++) {
-            // Vanilla pearl motion applies gravity, then drag, then position.
-            velocity = velocity.add(0.0, -GRAVITY, 0.0).scale(AIR_DRAG);
+            // Advance using the velocity synchronized for the current tick.
             Vec3 next = position.add(velocity);
 
             BlockHitResult blockHit = level.clip(new ClipContext(
@@ -47,48 +55,100 @@ public final class PearlTrajectoryPredictor {
                     ? next
                     : blockHit.getLocation();
 
-            BlockPos nextBlock = BlockPos.containing(segmentEnd);
-            if (!level.getFluidState(nextBlock).isEmpty()
-                    || level.getBlockState(nextBlock).is(Blocks.NETHER_PORTAL)
-                    || level.getBlockState(nextBlock).is(Blocks.END_PORTAL)
-                    || level.getBlockState(nextBlock).is(Blocks.END_GATEWAY)
-                    || level.getBlockState(nextBlock).is(Blocks.BUBBLE_COLUMN)) {
-                return new Prediction(segmentEnd, tick, false, true);
+            path.add(segmentEnd);
+
+            // Water, portals and bubble columns have extra movement/teleport
+            // behavior. Stop the estimate rather than inventing their outcome.
+            if (crossesSpecialEnvironment(level, position, segmentEnd)) {
+                return result(segmentEnd, tick, false, true, path);
             }
 
-            final Vec3 segmentStart = position;
-            final Vec3 pathEnd = segmentEnd;
-            AABB sweptBounds = pearl.getBoundingBox()
+            // Follow the pearl's simulated bounding box as it moves away from
+            // its real, live position. The owner is ignored only while those
+            // boxes still overlap, instead of using an arbitrary tick grace.
+            AABB currentPearlBounds = pearl.getBoundingBox()
+                    .move(position.subtract(pearl.position()));
+            AABB sweptBounds = currentPearlBounds
                     .expandTowards(segmentEnd.subtract(position))
                     .inflate(ENTITY_QUERY_MARGIN);
-            final int currentTick = tick;
+            boolean ownerStillOverlapping = owner != null
+                    && currentPearlBounds.intersects(owner.getBoundingBox());
+
             boolean entityMayIntercept = !level.getEntities(
                     pearl,
                     sweptBounds,
                     candidate -> candidate.isPickable()
-                            && (candidate != owner || currentTick > 5)
+                            && (candidate != owner || !ownerStillOverlapping)
                             && candidate.getBoundingBox()
                                     .inflate(ENTITY_HITBOX_INFLATION)
-                                    .clip(segmentStart, pathEnd)
+                                    .clip(position, segmentEnd)
                                     .isPresent()
             ).isEmpty();
 
             if (entityMayIntercept) {
-                return new Prediction(segmentEnd, tick, false, true);
+                return result(segmentEnd, tick, false, true, path);
             }
 
             if (blockHit.getType() != HitResult.Type.MISS) {
-                return new Prediction(blockHit.getLocation(), tick, true, false);
+                return result(blockHit.getLocation(), tick, true, false, path);
             }
 
             position = next;
+
+            // Update motion for the following simulated tick. Water and special
+            // blocks are handled above as uncertain, so this is the air-flight
+            // estimate (0.99 drag and 0.03 gravity for an ender pearl).
+            velocity = velocity.scale(AIR_DRAG);
+            if (!pearl.hasNoGravity()) {
+                velocity = velocity.add(0.0, -GRAVITY, 0.0);
+            }
         }
 
         // Reaching the simulation limit is not a confirmed impact. The caller
-        // must not render a ghost at this fallback position.
-        return new Prediction(position, MAX_TICKS, false, false);
+        // may still draw the estimated path, but must not show a ghost/marker.
+        return result(position, MAX_TICKS, false, false, path);
     }
 
-    public record Prediction(Vec3 position, int ticks, boolean hitBlock, boolean entityUncertain) {
+    private static boolean crossesSpecialEnvironment(Level level, Vec3 start, Vec3 end) {
+        int samples = Math.max(
+                1,
+                Math.min(64, (int) Math.ceil(start.distanceTo(end) * SAMPLES_PER_BLOCK))
+        );
+
+        for (int i = 0; i <= samples; i++) {
+            BlockPos position = BlockPos.containing(start.lerp(end, (double) i / samples));
+            if (!level.getFluidState(position).isEmpty()) {
+                return true;
+            }
+
+            var state = level.getBlockState(position);
+            if (state.is(Blocks.NETHER_PORTAL)
+                    || state.is(Blocks.END_PORTAL)
+                    || state.is(Blocks.END_GATEWAY)
+                    || state.is(Blocks.BUBBLE_COLUMN)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static Prediction result(
+            Vec3 position,
+            int ticks,
+            boolean hitBlock,
+            boolean entityUncertain,
+            List<Vec3> path
+    ) {
+        return new Prediction(position, ticks, hitBlock, entityUncertain, List.copyOf(path));
+    }
+
+    public record Prediction(
+            Vec3 position,
+            int ticks,
+            boolean hitBlock,
+            boolean entityUncertain,
+            List<Vec3> path
+    ) {
     }
 }
