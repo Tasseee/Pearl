@@ -95,10 +95,12 @@ public final class PearlPreviewClient implements ClientModInitializer {
         );
 
         for (Entity trackedEntity : trackedPlayers) {
-            if (!(trackedEntity instanceof Player other) || other == client.player) {
+            if (!(trackedEntity instanceof Player other)) {
                 continue;
             }
 
+            // Include the local player as well: the local inventory updates
+            // make our own offhand totem transitions observable too.
             UUID id = other.getUUID();
             nearbyPlayers.add(id);
             boolean hasOffhandTotem = other.getOffhandItem().is(Items.TOTEM_OF_UNDYING);
