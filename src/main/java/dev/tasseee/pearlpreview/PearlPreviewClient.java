@@ -63,7 +63,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
         });
 
         // Build a fresh player render state for each pearl during the extraction
-        // phase. Every preview therefore keeps the local player's current skin,
+        // phase. Every preview therefore keeps the thrower's current skin,
         // model variant, clothing layers and animation state.
         WorldRenderEvents.END_EXTRACTION.register(context -> {
             Minecraft client = Minecraft.getInstance();
@@ -114,7 +114,7 @@ public final class PearlPreviewClient implements ClientModInitializer {
             var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
 
             for (EntityRenderState state : GHOST_RENDER_STATES.values()) {
-                if (!(state instanceof LivingEntityRenderState livingState)) {
+                if (!(state instanceof LivingEntityRenderState)) {
                     continue;
                 }
 
