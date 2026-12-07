@@ -43,6 +43,9 @@ public final class PearlPreviewClient implements ClientModInitializer {
             new ConcurrentHashMap<>();
     private static final Map<UUID, ObservedPearl> OBSERVED_REAL_PEARLS =
             new ConcurrentHashMap<>();
+    private static final Map<UUID, TotemRefillStatus> TOTEM_REFILL_STATES =
+            new ConcurrentHashMap<>();
+    private static final long TOTEM_LABEL_DURATION_TICKS = 60L;
     private static final Map<UUID, EntityRenderState> GHOST_RENDER_STATES =
             new ConcurrentHashMap<>();
     private static final Map<UUID, Vec3> SMOOTHED_GHOST_POSITIONS =
@@ -52,6 +55,91 @@ public final class PearlPreviewClient implements ClientModInitializer {
 
     public static boolean isGhostState(LivingEntityRenderState state) {
         return SUBMITTING_GHOST_STATES.contains(state);
+    }
+
+    /**
+     * Returns a short-lived label after another player's offhand totem
+     * disappears and a new totem is observed in that slot.
+     */
+    public static String getTotemRefillLabel(Player player) {
+        if (player == null || !PearlPreviewConfig.isTotemRefillEnabled()) {
+            return null;
+        }
+
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) {
+            return null;
+        }
+
+        TotemRefillStatus status = TOTEM_REFILL_STATES.get(player.getUUID());
+        if (status == null
+                || status.labelExpiresAtTick() < client.level.getGameTime()) {
+            return null;
+        }
+
+        return String.format(
+                Locale.ROOT,
+                "Totem: %.1fs",
+                status.lastRefillSeconds()
+        );
+    }
+
+    private static void updateTotemRefillTracking(Minecraft client) {
+        long gameTime = client.level.getGameTime();
+        Set<UUID> nearbyPlayers = ConcurrentHashMap.newKeySet();
+
+        for (Player other : client.level.players()) {
+            if (other == client.player
+                    || other.distanceToSqr(client.player) > TRACKING_RANGE * TRACKING_RANGE) {
+                continue;
+            }
+
+            UUID id = other.getUUID();
+            nearbyPlayers.add(id);
+            boolean hasOffhandTotem = other.getOffhandItem().is(Items.TOTEM_OF_UNDYING);
+
+            TOTEM_REFILL_STATES.compute(id, (ignored, previous) -> {
+                if (previous == null) {
+                    // Establish a baseline; joining while already holding a
+                    // totem must not create a fake refill measurement.
+                    return new TotemRefillStatus(hasOffhandTotem, -1L, 0.0, -1L);
+                }
+
+                if (previous.hasOffhandTotem() && !hasOffhandTotem) {
+                    // The equipped totem disappeared (usually after popping).
+                    return new TotemRefillStatus(
+                            false,
+                            gameTime,
+                            previous.lastRefillSeconds(),
+                            -1L
+                    );
+                }
+
+                if (!previous.hasOffhandTotem()
+                        && hasOffhandTotem
+                        && previous.refillStartedAtTick() >= 0L) {
+                    double elapsedSeconds = Math.max(
+                            1L,
+                            gameTime - previous.refillStartedAtTick()
+                    ) / 20.0;
+                    return new TotemRefillStatus(
+                            true,
+                            -1L,
+                            elapsedSeconds,
+                            gameTime + TOTEM_LABEL_DURATION_TICKS
+                    );
+                }
+
+                return new TotemRefillStatus(
+                        hasOffhandTotem,
+                        previous.refillStartedAtTick(),
+                        previous.lastRefillSeconds(),
+                        previous.labelExpiresAtTick()
+                );
+            });
+        }
+
+        TOTEM_REFILL_STATES.keySet().removeIf(id -> !nearbyPlayers.contains(id));
     }
 
     @Override
@@ -71,8 +159,11 @@ public final class PearlPreviewClient implements ClientModInitializer {
                 GHOST_RENDER_STATES.clear();
                 SMOOTHED_GHOST_POSITIONS.clear();
                 OBSERVED_REAL_PEARLS.clear();
+                TOTEM_REFILL_STATES.clear();
                 return;
             }
+
+            updateTotemRefillTracking(client);
 
             var nearby = client.level.getEntities(
                     (Entity) null,
@@ -453,6 +544,14 @@ public final class PearlPreviewClient implements ClientModInitializer {
     private record ObservedPearl(
             PearlTrajectoryPredictor.Prediction prediction,
             Vec3 position
+    ) {
+    }
+
+    private record TotemRefillStatus(
+            boolean hasOffhandTotem,
+            long refillStartedAtTick,
+            double lastRefillSeconds,
+            long labelExpiresAtTick
     ) {
     }
 }
