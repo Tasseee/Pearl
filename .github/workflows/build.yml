@@ -17,11 +17,27 @@ jobs:
         with:
           gradle-version: "9.2.1"
       - name: Build mod
-        run: gradle build
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle build --stacktrace --console=plain 2>&1 | tee build.log
+      - name: Upload build log on failure
+        if: always() && steps.build.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pearl-preview-build-log-${{ github.sha }}
+          path: build.log
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload mod JAR
+        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: pearl-preview-${{ github.sha }}
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
+      - name: Fail when Gradle build failed
+        if: steps.build.outcome == 'failure'
+        run: exit 1
