@@ -68,3 +68,6 @@ The GitHub Actions workflow builds the mod on pushes and pull requests, then upl
 
 
 When a pearl may be intercepted by an entity or passes through an environment with special behavior, the destination preview and countdown are marked as approximate (`~`) instead of silently hiding the countdown. A simulation timeout still does not produce a destination ghost.
+
+
+A completed totem refill result is shown for about three seconds; it measures the visible offhand slot transition, not private inventory actions.
